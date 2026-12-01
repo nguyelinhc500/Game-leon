@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fff0d9">
+<meta name="description" content="Bé Gấu Nhặt Sao - trò chơi vui nhộn cho điện thoại.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Bé Gấu Nhặt Sao</title>
+<style>
+:root{--ink:#604b3c;--pink:#ff9eaa;--cream:#fff8ed;--blue:#bfe7f3;--gold:#ffd45e}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f9e9d8;color:var(--ink)}
+body{display:flex;justify-content:center;align-items:center;padding:12px;overscroll-behavior:none}
+.app{width:min(100%,520px);background:linear-gradient(180deg,#fff8ec,#fff1e4);border:3px solid #fff;border-radius:28px;padding:16px;box-shadow:0 12px 35px #855b3b20;overflow:hidden}
+header{text-align:center}.kicker{font-size:11px;letter-spacing:2px;font-weight:800;color:#b77d67}.title{font-size:clamp(25px,7vw,34px);font-weight:900;margin:2px 0;color:#a96d54}.subtitle{font-size:13px;color:#967b6c}
+.hud{display:flex;justify-content:space-between;gap:8px;margin:13px 0 10px}.pill{background:#fff;border:2px solid #f5dfcb;border-radius:16px;padding:8px 12px;flex:1;text-align:center;font-size:12px}.pill b{display:block;font-size:20px;color:#b87552}
+.stage{position:relative;width:100%;aspect-ratio:360/490;max-height:62vh;min-height:330px;border:4px solid #fff;border-radius:22px;overflow:hidden;background:linear-gradient(#bde8f3 0%,#e7f7ed 70%,#d7efc9 70%,#c5e6b8 100%);box-shadow:inset 0 0 0 1px #e8d8c5;touch-action:none}
+canvas{width:100%;height:100%;display:block}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#fff8edc9;padding:20px;text-align:center}
+.dialog{background:#fff;border:3px solid #ffe2c9;border-radius:22px;padding:20px;max-width:290px;box-shadow:0 8px 20px #80583b20}
+.dialog h2{margin:0 0 7px;color:#a96d54}.dialog p{font-size:13px;line-height:1.5;margin:6px 0 14px;color:#826b5d}
+button{border:0;border-radius:15px;padding:12px 17px;font-weight:800;font-size:14px;background:#ff9eaa;color:#713f42;box-shadow:0 3px 0 #e47d8b;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #e47d8b}
+.secondary{background:#ffe2a0;box-shadow:0 3px 0 #e9bf69;color:#72532a}
+.controls{display:flex;gap:12px;justify-content:center;margin:12px 0 8px}
+.move{width:90px;height:54px;font-size:22px;border-radius:18px;background:#c8eafa;box-shadow:0 3px 0 #91c7dc;color:#426b7c}
+.actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.actions button{font-size:12px;padding:9px 12px}
+.tip{text-align:center;font-size:11px;color:#9a8170;margin-top:10px;line-height:1.5}
+@media(min-width:600px){.stage{max-height:520px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div class="kicker">TRÒ CHƠI VUI NHỘN</div><div class="title">⭐ BÉ GẤU NHẶT SAO ⭐</div><div class="subtitle">Giúp bé hứng những ngôi sao lấp lánh nhé!</div></header>
+<section class="hud">
+ <div class="pill">⭐ ĐIỂM<b id="score">0</b></div>
+ <div class="pill">❤️ LƯỢT CHƠI<b id="lives">3</b></div>
+ <div class="pill">🏆 KỶ LỤC<b id="best">0</b></div>
+</section>
+<div class="stage" id="stage">
+ <canvas id="game" width="360" height="490" aria-label="Trò chơi Bé Gấu Nhặt Sao"></canvas>
+ <div class="overlay" id="overlay">
+  <div class="dialog"><div style="font-size:42px">🐻⭐</div><h2 id="dialogTitle">Bé Gấu nhặt sao!</h2><p id="dialogText">Di chuyển bé sang trái hoặc phải để đón những ngôi sao rơi. Cố gắng đừng để sao rơi mất nhé!</p><button id="startBtn">CHƠI NGAY ✨</button></div>
+ </div>
+</div>
+<div class="controls">
+ <button class="move" id="left" aria-label="Di chuyển sang trái">◀</button>
+ <button class="move" id="right" aria-label="Di chuyển sang phải">▶</button>
+</div>
+<div class="actions"><button class="secondary" id="pauseBtn">Ⅱ Tạm dừng</button><button class="secondary" id="soundBtn">🔊 Âm thanh: bật</button><button class="secondary" id="restartBtn">↻ Chơi lại</button></div>
+<div class="tip">Dùng hai nút ◀ ▶ hoặc chạm/kéo trên màn hình để di chuyển bé.<br>Trò chơi chạy trực tiếp trên điện thoại, không cần đăng nhập.</div>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
+const W=360,H=490;
+let state='ready',score=0,lives=3,best=Number(localStorage.getItem('bearStarBest')||0);
+let player={x:180,y:408,w:74,h:105,speed:5.3},items=[],particles=[],last=0,spawn=0,keys={left:false,right:false},sound=true,audio=null;
+$('best').textContent=best;
+const baby=new Image();baby.src='assets/be-gau.jpg';baby.onload=draw;
+function beep(freq=650,dur=.08){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=freq;g.gain.setValueAtTime(.07,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function hud(){$('score').textContent=score;$('lives').textContent=lives;$('best').textContent=best}
+function rounded(x,y,w,h,r){
+ ctx.beginPath();
+ r=Math.min(r,w/2,h/2);
+ ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+ ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+ ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);
+ ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();
+}
+function star(x,y,r,rot=0){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fillStyle='#ffd34f';ctx.shadowColor='#fff2a8';ctx.shadowBlur=10;ctx.fill();ctx.restore()}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ // clouds and pastel scenery
+ ctx.fillStyle='#ffffff99';for(let [x,y,s] of [[42,55,1],[270,80,.8],[315,190,.55]]){ctx.beginPath();ctx.arc(x,y,17*s,0,7);ctx.arc(x+17*s,y-8*s,21*s,0,7);ctx.arc(x+38*s,y,15*s,0,7);ctx.fill()}
+ ctx.fillStyle='#a9d7c0';ctx.beginPath();ctx.moveTo(0,355);ctx.quadraticCurveTo(75,320,150,355);ctx.quadraticCurveTo(260,390,360,340);ctx.lineTo(360,490);ctx.lineTo(0,490);ctx.fill();
+ ctx.fillStyle='#c9e9b8';ctx.beginPath();ctx.ellipse(180,470,230,65,0,0,7);ctx.fill();
+ // flowers
+ for(let x of [25,320]){ctx.fillStyle='#70b58b';ctx.fillRect(x,410,3,30);ctx.fillStyle='#ffb6c1';for(let i=0;i<5;i++){let a=i*Math.PI*2/5;ctx.beginPath();ctx.arc(x+Math.cos(a)*6,407+Math.sin(a)*6,4,0,7);ctx.fill()}}
+ items.forEach(o=>{if(o.type==='star')star(o.x,o.y,o.r,o.rot);else{ctx.font='25px sans-serif';ctx.fillText('☁️',o.x-12,o.y+8)}});
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/25);ctx.fillStyle='#ffd34f';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.globalAlpha=1});
+ // baby character portrait in rounded card, preserving uploaded photo
+ ctx.save();let x=player.x-player.w/2,y=player.y-player.h/2;
+ ctx.fillStyle='#fff';ctx.shadowColor='#79583d55';ctx.shadowBlur=10;rounded(x-3,y-3,player.w+6,player.h+6,18);ctx.fill();ctx.shadowBlur=0;
+ ctx.save();rounded(x,y,player.w,player.h,15);ctx.clip();
+ if(baby.complete&&baby.naturalWidth){let ar=baby.naturalWidth/baby.naturalHeight;let dw=player.w,dh=dw/ar;if(dh<player.h){dh=player.h;dw=dh*ar}ctx.drawImage(baby,x+(player.w-dw)/2,y+(player.h-dh)/2,dw,dh)}else{ctx.fillStyle='#e9d1b7';ctx.fillRect(x,y,player.w,player.h);ctx.font='45px sans-serif';ctx.fillText('🐻',x+12,y+60)}
+ ctx.restore();ctx.strokeStyle='#fff';ctx.lineWidth=3;rounded(x,y,player.w,player.h,15);ctx.stroke();ctx.restore();
+ ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('BÉ GẤU',player.x,player.y+player.h/2+17);
+}
+function spawnItem(){let isStar=Math.random()>.16;items.push({x:22+Math.random()*(W-44),y:-20,r:11+Math.random()*5,vy:2.2+Math.min(score*.035,3),type:isStar?'star':'cloud',rot:Math.random()*2})}
+function hit(a,b){return Math.abs(a.x-b.x)<(player.w*.40+a.r*.7)&&Math.abs(a.y-player.y)<(player.h*.43+a.r*.7)}
+function update(dt){
+ if(state!=='playing')return;
+ let step=Math.min(dt/16.67,2);
+ if(keys.left)player.x-=player.speed*step;if(keys.right)player.x+=player.speed*step;
+ player.x=Math.max(player.w/2+5,Math.min(W-player.w/2-5,player.x));
+ spawn+=dt;if(spawn>Math.max(430,900-score*8)){spawn=0;spawnItem()}
+ items.forEach(o=>{o.y+=o.vy*step;o.rot+=.025*step});
+ items=items.filter(o=>{
+  if(hit(o,player)){
+   if(o.type==='star'){score+=1;beep(740,.07);for(let i=0;i<7;i++)particles.push({x:o.x,y:o.y,vx:(Math.random()-.5)*3,vy:(Math.random()-.5)*3,r:2+Math.random()*3,life:25})}
+   else{lives--;beep(180,.15)}
+   hud();return false;
+  }
+  if(o.y>H+25){if(o.type==='star'){lives--;hud();beep(220,.1)}return false}return true;
+ });
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--});particles=particles.filter(p=>p.life>0);
+ if(lives<=0)endGame();
+}
+function loop(t){let dt=t-last||16;last=t;update(dt);draw();requestAnimationFrame(loop)}
+function endGame(){state='over';if(score>best){best=score;localStorage.setItem('bearStarBest',best)}hud();$('dialogTitle').textContent='Giỏi quá! Bé đã chơi xong';$('dialogText').textContent=`Bé Gấu nhặt được ${score} ngôi sao. Kỷ lục hiện tại: ${best} sao. Chơi thêm một lượt nhé!`;$('startBtn').textContent='CHƠI LẠI ⭐';$('overlay').classList.remove('hidden');}
+function start(){score=0;lives=3;items=[];particles=[];spawn=0;player.x=W/2;hud();state='playing';$('overlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ Tạm dừng'}
+function pause(){if(state==='playing'){state='paused';$('dialogTitle').textContent='Tạm nghỉ một chút nhé!';$('dialogText').textContent='Bé Gấu đang chờ bạn. Khi sẵn sàng, hãy tiếp tục cuộc chơi.';$('startBtn').textContent='CHƠI TIẾP';$('overlay').classList.remove('hidden');$('pauseBtn').textContent='▶ Tiếp tục'}else if(state==='paused'){state='playing';$('overlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ Tạm dừng'}}
+$('startBtn').onclick=()=>{if(state==='paused')pause();else start()};
+$('pauseBtn').onclick=pause;$('restartBtn').onclick=start;
+$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent=sound?'🔊 Âm thanh: bật':'🔇 Âm thanh: tắt';if(sound)beep()};
+function hold(id,dir){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[dir]=false))}
+hold('left','left');hold('right','right');
+let dragging=false;canvas.addEventListener('pointerdown',e=>{dragging=true;moveTo(e)});canvas.addEventListener('pointermove',e=>{if(dragging)moveTo(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>dragging=false));
+function moveTo(e){let r=canvas.getBoundingClientRect();player.x=(e.clientX-r.left)/r.width*W}
+window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key===' '&&state==='playing')pause()});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+draw();requestAnimationFrame(loop);
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+</script>
+</body></html>
